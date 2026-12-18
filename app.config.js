@@ -62,7 +62,7 @@ module.exports = {
   expo: {
     name: "PAI",
     slug: "pai",
-    owner: "drained-store",
+    owner: "drained",
     version: "1.0.2",
     orientation: "portrait",
     icon: "./assets/images/logo.png",
@@ -71,7 +71,7 @@ module.exports = {
     newArchEnabled: true,
     extra: {
       eas: {
-        projectId: "edb679df-25ed-42e6-87e7-a027c38860c1"
+        projectId: "3341269c-a9e4-4918-87fa-04125f22483d"
       },
       // Pass Supabase credentials through extra
       supabaseUrl: supabaseUrl,
