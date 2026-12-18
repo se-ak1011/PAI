@@ -1,0 +1,46 @@
+name: Android APK Build
+
+# Trigger manually: GitHub → Actions → "Android APK Build" → Run workflow.
+# Builds on Expo's servers (EAS); track progress + download the APK at https://expo.dev.
+# Requires repo secret EXPO_TOKEN (Settings → Secrets and variables → Actions).
+#
+# The `preview` profile uses internal distribution, so the Android output is an
+# installable .apk (not an .aab). Android signing keystore is managed by EAS and
+# auto-generated on the first build — no Apple/App Store credentials needed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: EAS build profile (preview = installable APK)
+        type: choice
+        options: [preview, production]
+        default: preview
+
+jobs:
+  build:
+    name: Build Android (EAS)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Start EAS Android build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: eas build --platform android --profile ${{ inputs.profile }} --non-interactive --no-wait
