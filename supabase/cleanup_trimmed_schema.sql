@@ -48,9 +48,9 @@ alter table public.user_profiles
   drop column if exists saved_trades,
   drop column if exists saved_postcode_areas;
 
--- verification-docs storage bucket (clear objects first, then bucket + policies)
-delete from storage.objects where bucket_id = 'verification-docs';
-delete from storage.buckets where id = 'verification-docs';
+-- verification-docs storage policies.
+-- NOTE: the bucket + its objects can't be removed via SQL (Supabase blocks it).
+-- Delete the bucket in Dashboard -> Storage -> verification-docs -> Delete bucket.
 drop policy if exists "Verification docs: owner can upload" on storage.objects;
 drop policy if exists "Verification docs: owner can read"   on storage.objects;
 drop policy if exists "Verification docs: owner can delete" on storage.objects;
