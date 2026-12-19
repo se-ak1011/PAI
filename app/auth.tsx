@@ -56,29 +56,7 @@ export default function AuthScreen() {
             </Pressable>
 
             <Text style={styles.heading}>Create account.</Text>
-            <Text style={styles.subheading}>Join PAI — Personal Assistant for Trades.</Text>
-
-            {/* Role selector */}
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>I AM A</Text>
-              <View style={styles.roleGrid}>
-                {([
-                  { id: 'contractor', label: 'Contractor', sub: 'I do the work', icon: 'construction' },
-                  { id: 'customer', label: 'Customer', sub: 'I hire trades', icon: 'home' },
-                  { id: 'both', label: 'Both', sub: 'I do both', icon: 'swap-horiz' },
-                ] as { id: Role; label: string; sub: string; icon: any }[]).map(r => (
-                  <Pressable
-                    key={r.id}
-                    style={[styles.roleCard, role === r.id && styles.roleCardActive]}
-                    onPress={() => setRole(r.id)}
-                  >
-                    <MaterialIcons name={r.icon} size={22} color={role === r.id ? Colors.primaryGlow : Colors.textMuted} />
-                    <Text style={[styles.roleLabel, role === r.id && styles.roleLabelActive]}>{r.label}</Text>
-                    <Text style={styles.roleSub}>{r.sub}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+            <Text style={styles.subheading}>Join PAI — the back office for self-employed tradespeople.</Text>
 
             <View style={styles.fields}>
               <View style={styles.field}>

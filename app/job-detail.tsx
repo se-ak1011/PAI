@@ -1,10 +1,8 @@
 import React, { useState } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput, Modal, Linking,
+  View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, TextInput,
 } from 'react-native';
-import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { findNearbyShops, shopMapsUrl, NearbyShop } from '@/services/shopsService';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
@@ -13,15 +11,9 @@ import { useJobs } from '@/hooks/useJobs';
 import { useAuth } from '@/hooks/useAuth';
 import { pickAndUploadJobPhoto, getJobPhotoUrls, deleteJobPhoto } from '@/services/photoService';
 import { haptics } from '@/lib/haptics';
-import { getSupabaseClient } from '@/template/core';
-import { getConversation, ensureConversation } from '@/services/messageService';
 import { useTaxPot } from '@/hooks/useTaxPot';
 import { useAlert } from '@/template/ui';
-import { JOB_STATUS_ACTIONS, PLATFORM_PRINCIPLES } from '@/constants/config';
-import { CustomerReviewModal } from '@/components/feature/CustomerReviewModal';
-import { useReliability } from '@/hooks/useReliability';
-import { usePortfolio } from '@/hooks/usePortfolio';
-import { ReliabilityBadge } from '@/components/ui/ReliabilityBadge';
+import { JOB_STATUS_ACTIONS } from '@/constants/config';
 import { MaterialIcons } from '@expo/vector-icons';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -52,36 +44,10 @@ export default function JobDetailScreen() {
   const { privateJobs, updatePrivateJob, deletePrivateJob } = useJobs();
   const { addPAIJobIncome } = useTaxPot();
   const { user } = useAuth();
-  const { createProjectFromCompletedJob } = usePortfolio();
   const { showAlert } = useAlert();
 
   const job = privateJobs.find(j => j.id === id);
   const [updating, setUpdating] = useState(false);
-  const [messageBusy, setMessageBusy] = useState(false);
-
-  // Open the message thread with the customer (marketplace-accepted jobs only).
-  const handleMessageCustomer = async () => {
-    if (!job?.source_job_post_id || !user?.id) return;
-    setMessageBusy(true);
-    // The conversation is created when the customer accepts; just open it.
-    let convo = await getConversation(job.source_job_post_id, user.id);
-    if (!convo) {
-      // Legacy jobs accepted before messaging existed: fetch the customer and create it.
-      const supabase = getSupabaseClient();
-      const { data: post } = await supabase
-        .from('job_posts').select('client_id').eq('id', job.source_job_post_id).maybeSingle();
-      if (post?.client_id) {
-        const res = await ensureConversation({ jobPostId: job.source_job_post_id, customerId: post.client_id, contractorId: user.id });
-        convo = res.conversation;
-      }
-    }
-    setMessageBusy(false);
-    if (convo) {
-      router.push({ pathname: '/chat', params: { id: convo.id, title: job.customer || 'Customer' } });
-    } else {
-      showAlert('Messaging unavailable', 'The chat will be available once the customer opens it from their side.');
-    }
-  };
 
   // Progress photos: resolve private storage paths -> temporary signed URLs.
   const photoPaths = job?.progress_photos ?? [];
@@ -99,30 +65,10 @@ export default function JobDetailScreen() {
     })();
     return () => { active = false; };
   }, [photoPaths.join('|')]);
-  const [showReviewModal, setShowReviewModal] = useState(false);
+
   // Actual hours prompt for hourly jobs
   const [showHoursPrompt, setShowHoursPrompt] = useState(false);
   const [actualHoursStr, setActualHoursStr] = useState('');
-  // Shops near me
-  const [showShops, setShowShops] = useState(false);
-  const [shops, setShops] = useState<NearbyShop[]>([]);
-  const [shopsLoading, setShopsLoading] = useState(false);
-
-  // Reliability score — look up customer on PAI-marketplace jobs (have source_job_post_id + client_id)
-  const [customerId, setCustomerId] = React.useState<string | null>(null);
-  const { score: reliabilityScore } = useReliability(customerId);
-
-  // Fetch customer user_id for marketplace-originated jobs
-  React.useEffect(() => {
-    if (!job?.source_job_post_id) return;
-    const supabase = getSupabaseClient();
-    supabase
-      .from('job_posts')
-      .select('client_id')
-      .eq('id', job.source_job_post_id)
-      .maybeSingle()
-      .then(({ data }) => { if (data?.client_id) setCustomerId(data.client_id); });
-  }, [job?.source_job_post_id]);
 
   if (!job) {
     return (
@@ -144,14 +90,12 @@ export default function JobDetailScreen() {
   const handleStatusUpdate = async () => {
     if (!nextAction) return;
 
-    // "Send Invoice" — for hourly jobs, prompt for actual hours first
     if (nextAction.next === 'invoiced' && job.job_type === 'hourly') {
       setActualHoursStr(job.estimated_hours ? String(job.estimated_hours) : '');
       setShowHoursPrompt(true);
       return;
     }
 
-    // "Send Invoice" — update status then open invoice screen
     if (nextAction.next === 'invoiced') {
       setUpdating(true);
       await updatePrivateJob(job.id, {
@@ -168,7 +112,6 @@ export default function JobDetailScreen() {
     if (nextAction.next === 'paid') {
       updates.paid_at = new Date().toISOString().split('T')[0];
       await updatePrivateJob(job.id, updates);
-      // Auto-add to Tax Pot
       await addPAIJobIncome({
         job_id: job.id,
         job_title: job.title,
@@ -241,59 +184,11 @@ export default function JobDetailScreen() {
     ]);
   };
 
-  const handleCreatePortfolioProject = async () => {
-    const project = await createProjectFromCompletedJob(job);
-    if (!project) {
-      haptics.error();
-      showAlert('Portfolio project', 'Could not create a portfolio project from this job.');
-      return;
-    }
-    haptics.success();
-    showAlert(
-      'Portfolio draft created',
-      'All job photos were linked to a new verified Portfolio Project. Open your Portfolio to choose photos, set the cover, reorder, and edit the AI-generated description before publishing.',
-      [
-        { text: 'Later', style: 'cancel' },
-        { text: 'Open Portfolio', onPress: () => router.push('/(tabs)/profile') },
-      ],
-    );
-  };
-
-  const handlePortfolioPrompt = () => {
-    showAlert('Add this project to your Portfolio?', 'Create a verified Portfolio Project from this completed job using its existing photos. No duplicate uploads are needed.', [
-      { text: 'Not now', style: 'cancel' },
-      { text: 'Yes', onPress: handleCreatePortfolioProject },
-    ]);
-  };
-
   const toggleMaterial = (index: number) => {
     if (!job) return;
     haptics.select();
     const items = (job.materials_items || []).map((m, i) => i === index ? { ...m, got: !m.got } : m);
     updatePrivateJob(job.id, { materials_items: items });
-  };
-
-  const handleFindShops = async () => {
-    setShowShops(true);
-    setShopsLoading(true);
-    setShops([]);
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (!perm.granted) {
-      setShopsLoading(false);
-      showAlert('Location needed', 'Allow location access to find trade shops near you.');
-      return;
-    }
-    try {
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const { shops: found, error } = await findNearbyShops(pos.coords.latitude, pos.coords.longitude);
-      setShopsLoading(false);
-      if (error) { haptics.warn(); showAlert('Lookup failed', error); return; }
-      setShops(found);
-      if (found.length === 0) showAlert('No shops found', 'No trade shops found nearby. Try again from a different spot.');
-    } catch {
-      setShopsLoading(false);
-      showAlert('Location error', 'Could not get your location. Try again.');
-    }
   };
 
   const handleDelete = () => {
@@ -370,28 +265,7 @@ export default function JobDetailScreen() {
               <Text style={[styles.metaValue, { color: Colors.success }]}>{job.paid_at}</Text>
             </View>
           ) : null}
-          {job.source_job_post_id ? (
-            <View style={styles.metaRow}>
-              <MaterialIcons name="storefront" size={16} color={Colors.primaryGlow} />
-              <Text style={styles.metaLabel}>SOURCE</Text>
-              <Text style={[styles.metaValue, { color: Colors.primaryGlow }]}>PAI Marketplace</Text>
-            </View>
-          ) : null}
         </View>
-
-        {/* Message the customer — only for marketplace-accepted jobs (a real customer account) */}
-        {job.source_job_post_id ? (
-          <Pressable style={styles.messageCustomerBtn} onPress={handleMessageCustomer} disabled={messageBusy}>
-            {messageBusy ? (
-              <ActivityIndicator size="small" color={Colors.primaryGlow} />
-            ) : (
-              <>
-                <MaterialIcons name="chat-bubble-outline" size={18} color={Colors.primaryGlow} />
-                <Text style={styles.messageCustomerText}>Message {job.customer || 'customer'}</Text>
-              </>
-            )}
-          </Pressable>
-        ) : null}
 
         {/* Status timeline */}
         <View style={styles.timeline}>
@@ -456,36 +330,6 @@ export default function JobDetailScreen() {
           )}
         </View>
 
-        {/* Completed job portfolio prompt */}
-        {job.status === 'paid' && photoPaths.length > 0 ? (
-          <View style={styles.portfolioPromptCard}>
-            <View style={styles.portfolioPromptIcon}>
-              <MaterialIcons name="workspace-premium" size={20} color={Colors.primaryGlow} />
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={styles.portfolioPromptTitle}>Add this project to your Portfolio?</Text>
-              <Text style={styles.portfolioPromptText}>Use these job photos to create a verified project draft without uploading them again.</Text>
-            </View>
-            <Pressable style={styles.portfolioPromptBtn} onPress={handlePortfolioPrompt}>
-              <Text style={styles.portfolioPromptBtnText}>Yes</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* Client reliability — visible only for marketplace-sourced jobs */}
-        {job.source_job_post_id && reliabilityScore ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Client Reliability</Text>
-            <ReliabilityBadge score={reliabilityScore} size="md" />
-          </View>
-        ) : null}
-
-        {/* Contractor protection notice */}
-        <View style={styles.protectionCard}>
-          <MaterialIcons name="verified" size={15} color={Colors.primaryGlow} />
-          <Text style={styles.protectionText}>{PLATFORM_PRINCIPLES.NO_COMMISSION}</Text>
-        </View>
-
         {/* Financial breakdown */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
@@ -541,7 +385,6 @@ export default function JobDetailScreen() {
             )}
           </View>
 
-          {/* View Estimate button for hourly pre-invoice jobs */}
           {job.job_type === 'hourly' && !['invoiced', 'paid'].includes(job.status) ? (
             <Pressable
               style={styles.viewEstimateBtn}
@@ -556,15 +399,9 @@ export default function JobDetailScreen() {
         {/* Shopping list (materials, checkable) */}
         {job.materials_items && job.materials_items.length > 0 ? (
           <View style={styles.section}>
-            <View style={styles.photoHeader}>
-              <Text style={styles.sectionTitle}>
-                Shopping List ({job.materials_items.filter((m: any) => m.got).length}/{job.materials_items.length})
-              </Text>
-              <Pressable style={styles.shopsBtn} onPress={handleFindShops} hitSlop={8}>
-                <MaterialIcons name="store" size={15} color={Colors.primaryGlow} />
-                <Text style={styles.shopsBtnText}>Shops near me</Text>
-              </Pressable>
-            </View>
+            <Text style={styles.sectionTitle}>
+              Shopping List ({job.materials_items.filter((m: any) => m.got).length}/{job.materials_items.length})
+            </Text>
             {job.materials_items.map((item: any, i: number) => (
               <Pressable key={i} style={styles.materialRow} onPress={() => toggleMaterial(i)}>
                 <MaterialIcons
@@ -583,42 +420,9 @@ export default function JobDetailScreen() {
         ) : null}
       </ScrollView>
 
-      {/* Shops near me modal */}
-      <Modal visible={showShops} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setShowShops(false)}>
-        <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-          <View style={styles.header}>
-            <Pressable onPress={() => setShowShops(false)} hitSlop={8} style={styles.backBtn}>
-              <MaterialIcons name="close" size={22} color={Colors.textSecondary} />
-            </Pressable>
-            <View style={styles.headerCenter}><Text style={styles.headerTitle}>Trade shops near you</Text></View>
-            <View style={{ width: 36 }} />
-          </View>
-          <ScrollView contentContainerStyle={styles.scroll}>
-            {shopsLoading ? (
-              <View style={{ alignItems: 'center', paddingVertical: 50, gap: 12 }}>
-                <ActivityIndicator color={Colors.primaryGlow} size="large" />
-                <Text style={styles.materialQty}>Finding shops near you…</Text>
-              </View>
-            ) : (
-              shops.map((s, i) => (
-                <Pressable key={i} style={styles.shopRow} onPress={() => Linking.openURL(shopMapsUrl(s))}>
-                  <View style={styles.shopIcon}><MaterialIcons name="store" size={18} color={Colors.primaryGlow} /></View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.materialName}>{s.name}</Text>
-                    <Text style={styles.materialQty}>{s.distanceKm.toFixed(1)} km away · tap for directions</Text>
-                  </View>
-                  <MaterialIcons name="directions" size={20} color={Colors.textMuted} />
-                </Pressable>
-              ))
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-
       {/* Action Footer */}
       {nextAction ? (
         <View style={styles.footer}>
-          {/* Show View Invoice button alongside for invoiced state */}
           {job.status === 'invoiced' ? (
             <Pressable
               style={styles.viewInvoiceBtn}
@@ -661,28 +465,6 @@ export default function JobDetailScreen() {
             <Text style={styles.paidText}>Payment received</Text>
           </View>
         </View>
-      ) : null}
-
-      {/* Review customer — only for paid marketplace jobs */}
-      {job.status === 'paid' && job.source_job_post_id && customerId ? (
-        <Pressable
-          style={styles.reviewCustomerBtn}
-          onPress={() => setShowReviewModal(true)}
-        >
-          <MaterialIcons name="rate-review" size={16} color={Colors.textMuted} />
-          <Text style={styles.reviewCustomerText}>Leave a client review</Text>
-        </Pressable>
-      ) : null}
-
-      {job.source_job_post_id && customerId ? (
-        <CustomerReviewModal
-          visible={showReviewModal}
-          onClose={() => setShowReviewModal(false)}
-          jobPostId={job.source_job_post_id}
-          customerId={customerId}
-          customerName={job.customer || 'Customer'}
-          jobTitle={job.title}
-        />
       ) : null}
 
       {/* Actual hours prompt for hourly invoicing */}
@@ -734,12 +516,6 @@ const styles = StyleSheet.create({
   notFound: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   notFoundText: { ...Typography.headingMD },
   backLink: { ...Typography.labelMD, color: Colors.primaryLight },
-  protectionCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: 10,
-    backgroundColor: Colors.primaryDim, borderRadius: Radius.md,
-    borderWidth: 1, borderColor: Colors.primaryLight, padding: 12,
-  },
-  protectionText: { ...Typography.labelSM, color: Colors.primaryGlow, flex: 1, lineHeight: 18 },
   header: {
     flexDirection: 'row', alignItems: 'center', gap: 12, padding: Spacing.md,
     borderBottomWidth: 1, borderBottomColor: Colors.border,
@@ -757,16 +533,9 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card, borderRadius: Radius.lg, borderWidth: 1,
     borderColor: Colors.border, padding: 16, gap: 12,
   },
-  messageCustomerBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    backgroundColor: Colors.card, borderRadius: Radius.md, borderWidth: 1,
-    borderColor: Colors.border, paddingVertical: 13,
-  },
-  messageCustomerText: { ...Typography.btnSM, color: Colors.primaryGlow },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   metaLabel: { ...Typography.labelXS, width: 80 },
   metaValue: { ...Typography.bodyMD, flex: 1 },
-  // Timeline
   timeline: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
   timelineItem: { flex: 1, alignItems: 'center', gap: 4 },
   timelineDot: {
@@ -798,22 +567,6 @@ const styles = StyleSheet.create({
   photoImg: { width: '100%', height: '100%' },
   photoLoading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   photoHint: { ...Typography.labelXS, color: Colors.textMuted },
-  portfolioPromptCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: Colors.card, borderRadius: Radius.lg, borderWidth: 1,
-    borderColor: Colors.primaryLight, padding: 14,
-  },
-  portfolioPromptIcon: {
-    width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: Colors.primaryDim,
-  },
-  portfolioPromptTitle: { ...Typography.labelMD, color: Colors.textPrimary },
-  portfolioPromptText: { ...Typography.bodySM, color: Colors.textSecondary, lineHeight: 18 },
-  portfolioPromptBtn: {
-    paddingHorizontal: 14, paddingVertical: 9, borderRadius: Radius.pill,
-    backgroundColor: Colors.primary,
-  },
-  portfolioPromptBtnText: { ...Typography.btnSM, color: Colors.textInverse },
   breakdownCard: {
     backgroundColor: Colors.card, borderRadius: Radius.lg, borderWidth: 1,
     borderColor: Colors.border, padding: 16, gap: 10,
@@ -833,18 +586,6 @@ const styles = StyleSheet.create({
   materialNameDone: { color: Colors.textMuted, textDecorationLine: 'line-through' },
   materialQty: { ...Typography.labelMD, color: Colors.textMuted },
   materialPrice: { ...Typography.dataMD },
-  shopsBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: 12, paddingVertical: 7, borderRadius: Radius.pill,
-    backgroundColor: Colors.primaryDim, borderWidth: 1, borderColor: Colors.primaryLight,
-  },
-  shopsBtnText: { ...Typography.labelSM, color: Colors.primaryGlow },
-  shopRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: Colors.card, borderRadius: Radius.md, padding: 14,
-    borderWidth: 1, borderColor: Colors.border, marginBottom: 8,
-  },
-  shopIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.primaryDim, alignItems: 'center', justifyContent: 'center' },
   footer: { flexDirection: 'row', gap: 10, padding: Spacing.md, borderTopWidth: 1, borderTopColor: Colors.border, backgroundColor: Colors.bg },
   actionBtn: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
@@ -864,21 +605,12 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.successDim, borderRadius: Radius.md, padding: 14,
   },
   paidText: { ...Typography.dataMD, color: Colors.success },
-  reviewCustomerBtn: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-    padding: 12, marginHorizontal: Spacing.md, marginBottom: 4,
-  },
-  reviewCustomerText: { ...Typography.labelSM, color: Colors.textMuted },
-
-  // View Estimate button
   viewEstimateBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
     borderRadius: Radius.md, borderWidth: 1, borderColor: Colors.info + '44',
     backgroundColor: Colors.infoDim, padding: 12, marginTop: 8,
   },
   viewEstimateBtnText: { ...Typography.labelMD, color: Colors.info },
-
-  // Actual hours prompt overlay
   promptOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.7)',
@@ -897,9 +629,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.cardAlt, borderRadius: Radius.md,
     borderWidth: 1, borderColor: Colors.border, paddingHorizontal: 14,
   },
-  promptInput: {
-    flex: 1, height: 52, ...Typography.dataLG, color: Colors.textPrimary,
-  },
+  promptInput: { flex: 1, height: 52, ...Typography.dataLG, color: Colors.textPrimary },
   promptInputUnit: { ...Typography.labelMD, color: Colors.textMuted },
   promptCalc: { ...Typography.labelMD, color: Colors.primaryGlow },
   promptBtns: { flexDirection: 'row', gap: 10, marginTop: 4 },

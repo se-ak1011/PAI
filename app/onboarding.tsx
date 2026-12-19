@@ -94,7 +94,7 @@ export default function OnboardingScreen() {
             {(isContractor ? [
               'AI-powered job quoting & invoicing',
               'Tax set-aside calculator',
-              'Marketplace to find new work',
+              'Receipt vault for claimable expenses',
               'Manage your full job pipeline',
             ] : [
               'Post jobs to local tradespeople',
@@ -257,7 +257,7 @@ export default function OnboardingScreen() {
         <Text style={styles.brandTitle}>You are all set.</Text>
         <Text style={styles.stepSubtitle}>
           {isContractor
-            ? 'Your PAI workspace is ready. Start by creating a job or exploring the marketplace.'
+            ? 'Your PAI workspace is ready. Start by creating your first quote.'
             : 'Post your first job and get quotes from local tradespeople.'}
         </Text>
         <View style={styles.summaryCard}>

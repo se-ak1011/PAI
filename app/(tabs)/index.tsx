@@ -6,16 +6,13 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Colors, Typography, Spacing, Radius } from '@/constants/theme';
-import { useAuth, getTrialDaysLeft, isSubscriptionActive } from '@/hooks/useAuth';
-import { useRole } from '@/hooks/useRole';
+import { useAuth } from '@/hooks/useAuth';
 import { useJobs } from '@/hooks/useJobs';
 import { useTaxPot } from '@/hooks/useTaxPot';
 import { AddIncomeModal } from '@/components/feature/AddIncomeModal';
 import { CreateJobModal } from '@/components/feature/CreateJobModal';
-import { PostJobModal } from '@/components/feature/PostJobModal';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useAlert } from '@/template/ui';
-import { RoleSwitcherBar } from './_layout';
 
 const { width } = Dimensions.get('window');
 
@@ -32,10 +29,7 @@ function getDateLabel(): string {
   }).toUpperCase();
 }
 
-// ─────────────────────────────────────────────
-// Contractor Dashboard
-// ─────────────────────────────────────────────
-function ContractorDashboard() {
+export default function DashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -45,9 +39,8 @@ function ContractorDashboard() {
   const [showIncome, setShowIncome] = useState(false);
   const [showJob, setShowJob] = useState(false);
 
-  const activeJobs = privateJobs.filter(j => ['active', 'in_progress', 'accepted'].includes(j.status));
+  const activeJobs = privateJobs.filter(j => ['active', 'in_progress', 'accepted', 'draft', 'sent'].includes(j.status));
   const invoicedJobs = privateJobs.filter(j => j.status === 'invoiced');
-  // "Jobs of the Day" — jobs booked in for today (local date), soonest first.
   const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
   const todaysJobs = privateJobs
     .filter(j => j.scheduled_date === todayStr && j.status !== 'paid' && j.status !== 'cancelled')
@@ -56,31 +49,10 @@ function ContractorDashboard() {
     .filter(j => j.status === 'paid')
     .reduce((s, j) => s + j.total, 0);
 
-  const trialDays = getTrialDaysLeft(user);
-  const subActive = isSubscriptionActive(user);
-  const isOnTrial = user?.subscription_status === 'free_trial' && trialDays > 0;
-
   const setupItems = [
-    {
-      label: 'Complete your profile',
-      done: !!(user?.city && user?.trades?.length),
-      route: '/(tabs)/profile',
-    },
-    {
-      label: 'Add your rates',
-      done: !!(user?.hourly_rate_from || user?.hourly_rate),
-      route: '/(tabs)/profile',
-    },
-    {
-      label: 'Connect payouts (Stripe)',
-      done: false,
-      route: '/(tabs)/profile',
-    },
-    {
-      label: 'Send your first quote',
-      done: privateJobs.length > 0,
-      route: '/(tabs)/jobs',
-    },
+    { label: 'Complete your profile', done: !!(user?.city && user?.trades?.length), route: '/(tabs)/profile' },
+    { label: 'Add your rates', done: !!(user?.hourly_rate_from || user?.hourly_rate), route: '/(tabs)/profile' },
+    { label: 'Send your first quote', done: privateJobs.length > 0, route: '/(tabs)/jobs' },
   ];
   const doneCount = setupItems.filter(i => i.done).length;
   const setupProgress = doneCount / setupItems.length;
@@ -91,14 +63,9 @@ function ContractorDashboard() {
 
       <View style={styles.topBar}>
         <Text style={styles.dashTitle}>Dashboard</Text>
-        <View style={styles.headerActions}>
-          <Pressable style={styles.bellBtn} onPress={() => router.push('/messages')}>
-            <MaterialIcons name="chat-bubble-outline" size={21} color={Colors.textSecondary} />
-          </Pressable>
-          <Pressable style={styles.bellBtn} onPress={() => showAlert('Notifications', 'No new notifications.')}>
-            <MaterialIcons name="notifications-none" size={22} color={Colors.textSecondary} />
-          </Pressable>
-        </View>
+        <Pressable style={styles.bellBtn} onPress={() => showAlert('Notifications', 'No new notifications.')}>
+          <MaterialIcons name="notifications-none" size={22} color={Colors.textSecondary} />
+        </Pressable>
       </View>
       <View style={styles.topDivider} />
 
@@ -129,7 +96,7 @@ function ContractorDashboard() {
           </View>
         </View>
 
-        {/* Jobs of the Day */}
+        {/* Today's Jobs */}
         <View style={styles.todaySection}>
           <View style={styles.todayHeader}>
             <View style={styles.todayHeaderLeft}>
@@ -168,15 +135,13 @@ function ContractorDashboard() {
           )}
         </View>
 
-        {/* Subscription setup now happens in onboarding — only surface a
-            payment-failed alert here, not the trial promo card. */}
         {user?.subscription_status === 'past_due' ? (
           <View style={[styles.trialCard, { borderColor: Colors.error }]}>
             <View style={styles.trialHeader}>
               <MaterialIcons name="warning" size={16} color={Colors.error} />
               <Text style={[styles.trialBadge, { color: Colors.error }]}>PAYMENT DUE</Text>
             </View>
-            <Text style={styles.trialSubtext}>Your subscription payment failed. Update your payment method to continue using contractor tools.</Text>
+            <Text style={styles.trialSubtext}>Your subscription payment failed. Update your payment method to keep using PAI.</Text>
             <Pressable style={[styles.addPaymentBtn, { backgroundColor: Colors.error }]} onPress={() => router.navigate('/(tabs)/profile')}>
               <Text style={styles.addPaymentBtnText}>Update payment method</Text>
             </Pressable>
@@ -198,9 +163,7 @@ function ContractorDashboard() {
                 <View style={[styles.setupCheck, item.done && styles.setupCheckDone]}>
                   {item.done ? <MaterialIcons name="check" size={12} color={Colors.textInverse} /> : null}
                 </View>
-                <Text style={[styles.setupItemText, item.done && styles.setupItemTextDone]}>
-                  {item.label}
-                </Text>
+                <Text style={[styles.setupItemText, item.done && styles.setupItemTextDone]}>{item.label}</Text>
                 <MaterialIcons name="chevron-right" size={18} color={Colors.textMuted} />
               </Pressable>
             ))}
@@ -213,17 +176,17 @@ function ContractorDashboard() {
             <MaterialIcons name="add" size={26} color={Colors.primaryGlow} />
             <Text style={styles.quickLabel}>New job</Text>
           </Pressable>
-          <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/taxpot')}>
-            <MaterialIcons name="savings" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>Set-aside</Text>
-          </Pressable>
           <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/jobs')}>
             <MaterialIcons name="folder-open" size={26} color={Colors.primaryGlow} />
             <Text style={styles.quickLabel}>Jobs ({privateJobs.length})</Text>
           </Pressable>
-          <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/marketplace')}>
-            <MaterialIcons name="people" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>Marketplace</Text>
+          <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/taxpot')}>
+            <MaterialIcons name="savings" size={26} color={Colors.primaryGlow} />
+            <Text style={styles.quickLabel}>Tax Pot</Text>
+          </Pressable>
+          <Pressable style={styles.quickBtn} onPress={() => setShowIncome(true)}>
+            <MaterialIcons name="payments" size={26} color={Colors.primaryGlow} />
+            <Text style={styles.quickLabel}>Add income</Text>
           </Pressable>
         </View>
 
@@ -277,165 +240,12 @@ function ContractorDashboard() {
         )}
       </ScrollView>
 
-      <RoleSwitcherBar />
       <AddIncomeModal visible={showIncome} onClose={() => setShowIncome(false)} />
       <CreateJobModal visible={showJob} onClose={() => setShowJob(false)} />
     </View>
   );
 }
 
-// ─────────────────────────────────────────────
-// Customer Dashboard
-// ─────────────────────────────────────────────
-function CustomerDashboard() {
-  const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { user } = useAuth();
-  const { jobPosts } = useJobs();
-  const { showAlert } = useAlert();
-  const [showPostJob, setShowPostJob] = useState(false);
-
-  const myPosts = jobPosts.filter(p => p.client_id === user?.id);
-  const openPosts = myPosts.filter(p => p.status === 'open');
-  const activePosts = myPosts.filter(p => p.status === 'in_progress');
-
-  const setupItems = [
-    { label: 'Complete your profile', done: !!(user as any)?.customer_profile_complete, route: '/(tabs)/profile' },
-    { label: 'Post your first job', done: myPosts.length > 0, route: '/(tabs)/marketplace' },
-  ];
-  const doneCount = setupItems.filter(i => i.done).length;
-
-  return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="light" />
-
-      <View style={styles.topBar}>
-        <Text style={styles.dashTitle}>Dashboard</Text>
-        <View style={styles.headerActions}>
-          <Pressable style={styles.bellBtn} onPress={() => router.push('/messages')}>
-            <MaterialIcons name="chat-bubble-outline" size={21} color={Colors.textSecondary} />
-          </Pressable>
-          <Pressable style={styles.bellBtn} onPress={() => showAlert('Notifications', 'No new notifications.')}>
-            <MaterialIcons name="notifications-none" size={22} color={Colors.textSecondary} />
-          </Pressable>
-        </View>
-      </View>
-      <View style={styles.topDivider} />
-
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-        <View style={styles.greetRow}>
-          <Text style={styles.customerModeLabel}>CUSTOMER</Text>
-          <Text style={styles.greetLine}>
-            Hi, <Text style={styles.greetName}>{user?.display_name?.split(' ')[0]}.</Text>
-          </Text>
-        </View>
-
-        <View style={styles.earningsCard}>
-          <Text style={styles.earningsCardLabel}>YOUR JOBS</Text>
-          <Text style={styles.earningsAmount}>{myPosts.length}</Text>
-          <View style={styles.earningsRow}>
-            <View>
-              <Text style={styles.earningsSub}>OPEN</Text>
-              <Text style={styles.earningsSubVal}>{openPosts.length}</Text>
-            </View>
-            <View>
-              <Text style={styles.earningsSub}>IN PROGRESS</Text>
-              <Text style={styles.earningsSubVal}>{activePosts.length}</Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.quickGrid}>
-          <Pressable style={styles.quickBtn} onPress={() => setShowPostJob(true)}>
-            <MaterialIcons name="add" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>Post a job</Text>
-          </Pressable>
-          <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/jobs')}>
-            <MaterialIcons name="assignment" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>My jobs</Text>
-          </Pressable>
-          <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/marketplace')}>
-            <MaterialIcons name="location-on" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>Trades near me</Text>
-          </Pressable>
-          <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/marketplace')}>
-            <MaterialIcons name="storefront" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>Find trades</Text>
-          </Pressable>
-        </View>
-
-        {doneCount < setupItems.length ? (
-          <View style={styles.setupCard}>
-            <View style={styles.setupHeader}>
-              <Text style={styles.setupTitle}>Get set up</Text>
-              <Text style={styles.setupCount}>{doneCount}/{setupItems.length} done</Text>
-            </View>
-            <View style={styles.setupBar}>
-              <View style={[styles.setupBarFill, { width: `${(doneCount / setupItems.length) * 100}%` as any }]} />
-            </View>
-            {setupItems.map(item => (
-              <Pressable key={item.label} style={styles.setupItem} onPress={() => router.navigate(item.route as any)}>
-                <View style={[styles.setupCheck, item.done && styles.setupCheckDone]}>
-                  {item.done ? <MaterialIcons name="check" size={12} color={Colors.textInverse} /> : null}
-                </View>
-                <Text style={[styles.setupItemText, item.done && styles.setupItemTextDone]}>
-                  {item.label}
-                </Text>
-                <MaterialIcons name="chevron-right" size={18} color={Colors.textMuted} />
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-
-        <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Recent activity</Text>
-        </View>
-        {myPosts.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No jobs yet. Post one to get quotes from local trades.</Text>
-          </View>
-        ) : (
-          myPosts.slice(0, 4).map(p => (
-            <Pressable
-              key={p.id}
-              style={styles.jobRow}
-              onPress={() => router.push({ pathname: '/marketplace-job', params: { id: p.id } })}
-            >
-              <View style={styles.jobRowLeft}>
-                <Text style={styles.jobRowTitle} numberOfLines={1}>{p.title}</Text>
-                <Text style={styles.jobRowSub}>{p.city} · {p.applications} quotes</Text>
-              </View>
-              <Text style={styles.jobRowAmount}>£{p.budget.toLocaleString()}</Text>
-            </Pressable>
-          ))
-        )}
-      </ScrollView>
-
-      <RoleSwitcherBar />
-      <PostJobModal visible={showPostJob} onClose={() => setShowPostJob(false)} />
-    </View>
-  );
-}
-
-// ─────────────────────────────────────────────
-// Root — dispatch based on active role
-// ─────────────────────────────────────────────
-export default function DashboardScreen() {
-  const { activeRole, isDualAccount } = useRole();
-  const { user } = useAuth();
-
-  if (isDualAccount) {
-    if (activeRole === 'contractor') return <ContractorDashboard />;
-    if (activeRole === 'customer') return <CustomerDashboard />;
-  }
-
-  if (user?.account_type === 'customer') return <CustomerDashboard />;
-  return <ContractorDashboard />;
-}
-
-// ─────────────────────────────────────────────
-// Styles
-// ─────────────────────────────────────────────
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.bg },
   topBar: {
@@ -444,7 +254,6 @@ const styles = StyleSheet.create({
   },
   dashTitle: { ...Typography.brandMD },
   bellBtn: { padding: 4 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   topDivider: { height: 1, backgroundColor: Colors.border },
   scroll: { padding: Spacing.md, gap: Spacing.md, paddingBottom: 120 },
   greetRow: { gap: 4 },
@@ -467,7 +276,6 @@ const styles = StyleSheet.create({
   todayMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 3, flexWrap: 'wrap' },
   todayMeta: { ...Typography.labelSM, color: Colors.textMuted },
   dateLabel: { ...Typography.labelXS, color: Colors.textMuted },
-  customerModeLabel: { ...Typography.labelXS, color: Colors.textMuted },
   greetLine: { fontSize: 30, fontWeight: '800', color: Colors.textPrimary, letterSpacing: -0.6 },
   greetName: { color: Colors.primaryGlow },
   earningsCard: {
@@ -486,9 +294,6 @@ const styles = StyleSheet.create({
   },
   trialHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   trialBadge: { ...Typography.labelXS, color: Colors.primaryGlow, letterSpacing: 0.8 },
-  trialPrice: { fontSize: 28, fontWeight: '800', color: Colors.textPrimary, letterSpacing: -0.5 },
-  trialPound: { fontSize: 20 },
-  trialPriceSub: { fontSize: 18, fontWeight: '500', color: Colors.textSecondary },
   trialSubtext: { ...Typography.bodySM, color: Colors.textSecondary },
   addPaymentBtn: {
     height: 52, backgroundColor: Colors.primary, borderRadius: Radius.lg,

@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { AddIncomeModal } from '@/components/feature/AddIncomeModal';
 import { ReceiptVaultPanel } from '@/components/feature/ReceiptVaultPanel';
-import { RoleSwitcherBar } from './_layout';
 import { Colors, Typography, Spacing, Radius } from '@/constants/theme';
 import { useTaxPot } from '@/hooks/useTaxPot';
 import { useAuth } from '@/hooks/useAuth';
@@ -189,7 +188,6 @@ export default function TaxPotScreen() {
       )}
 
       <AddIncomeModal visible={showModal} onClose={() => setShowModal(false)} />
-      <RoleSwitcherBar />
     </SafeAreaView>
   );
 }
