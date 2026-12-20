@@ -10,7 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useJobs } from '@/hooks/useJobs';
 import { useTaxPot } from '@/hooks/useTaxPot';
 import { AddIncomeModal } from '@/components/feature/AddIncomeModal';
-import { CreateJobModal } from '@/components/feature/CreateJobModal';
+import { CreateInvoiceModal } from '@/components/feature/CreateInvoiceModal';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useAlert } from '@/template/ui';
 
@@ -37,10 +37,10 @@ export default function DashboardScreen() {
   const { summary } = useTaxPot();
   const { showAlert } = useAlert();
   const [showIncome, setShowIncome] = useState(false);
-  const [showJob, setShowJob] = useState(false);
+  const [showInvoice, setShowInvoice] = useState(false);
 
-  const activeJobs = privateJobs.filter(j => ['active', 'in_progress', 'accepted', 'draft', 'sent'].includes(j.status));
-  const invoicedJobs = privateJobs.filter(j => j.status === 'invoiced');
+  const unpaidJobs = privateJobs.filter(j => j.status === 'invoiced');
+  const paidJobs = privateJobs.filter(j => j.status === 'paid');
   const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local
   const todaysJobs = privateJobs
     .filter(j => j.scheduled_date === todayStr && j.status !== 'paid' && j.status !== 'cancelled')
@@ -52,7 +52,7 @@ export default function DashboardScreen() {
   const setupItems = [
     { label: 'Complete your profile', done: !!(user?.city && user?.trades?.length), route: '/(tabs)/profile' },
     { label: 'Add your rates', done: !!(user?.hourly_rate_from || user?.hourly_rate), route: '/(tabs)/profile' },
-    { label: 'Send your first quote', done: privateJobs.length > 0, route: '/(tabs)/jobs' },
+    { label: 'Create your first invoice', done: privateJobs.length > 0, route: '/(tabs)/jobs' },
   ];
   const doneCount = setupItems.filter(i => i.done).length;
   const setupProgress = doneCount / setupItems.length;
@@ -90,8 +90,8 @@ export default function DashboardScreen() {
               <Text style={styles.earningsSubVal}>£{summary.totalSetAside.toFixed(2)}</Text>
             </View>
             <View>
-              <Text style={styles.earningsSub}>ACTIVE JOBS</Text>
-              <Text style={styles.earningsSubVal}>{activeJobs.length}</Text>
+              <Text style={styles.earningsSub}>UNPAID</Text>
+              <Text style={styles.earningsSubVal}>{unpaidJobs.length}</Text>
             </View>
           </View>
         </View>
@@ -172,13 +172,13 @@ export default function DashboardScreen() {
 
         {/* Quick Actions */}
         <View style={styles.quickGrid}>
-          <Pressable style={styles.quickBtn} onPress={() => setShowJob(true)}>
+          <Pressable style={styles.quickBtn} onPress={() => setShowInvoice(true)}>
             <MaterialIcons name="add" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>New job</Text>
+            <Text style={styles.quickLabel}>New invoice</Text>
           </Pressable>
           <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/jobs')}>
             <MaterialIcons name="folder-open" size={26} color={Colors.primaryGlow} />
-            <Text style={styles.quickLabel}>Jobs ({privateJobs.length})</Text>
+            <Text style={styles.quickLabel}>Invoices ({privateJobs.length})</Text>
           </Pressable>
           <Pressable style={styles.quickBtn} onPress={() => router.navigate('/(tabs)/taxpot')}>
             <MaterialIcons name="savings" size={26} color={Colors.primaryGlow} />
@@ -190,17 +190,17 @@ export default function DashboardScreen() {
           </Pressable>
         </View>
 
-        {/* Active Jobs */}
+        {/* Unpaid invoices */}
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>Active jobs</Text>
-          <Text style={styles.sectionValue}>£{activeJobs.reduce((s, j) => s + j.total, 0).toFixed(2)}</Text>
+          <Text style={styles.sectionTitle}>Unpaid invoices</Text>
+          <Text style={styles.sectionValue}>£{unpaidJobs.reduce((s, j) => s + j.total, 0).toFixed(2)}</Text>
         </View>
-        {activeJobs.length === 0 ? (
+        {unpaidJobs.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No active jobs. Tap “New job” to quote one.</Text>
+            <Text style={styles.emptyCardText}>No unpaid invoices. Tap “New invoice” to add one.</Text>
           </View>
         ) : (
-          activeJobs.slice(0, 3).map(j => (
+          unpaidJobs.slice(0, 3).map(j => (
             <Pressable
               key={j.id}
               style={styles.jobRow}
@@ -215,16 +215,16 @@ export default function DashboardScreen() {
           ))
         )}
 
-        {/* Recent Invoices */}
+        {/* Recently paid */}
         <View style={[styles.sectionRow, { marginTop: Spacing.md }]}>
-          <Text style={styles.sectionTitle}>Recent invoices</Text>
+          <Text style={styles.sectionTitle}>Recently paid</Text>
         </View>
-        {invoicedJobs.length === 0 ? (
+        {paidJobs.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyCardText}>No invoices yet.</Text>
+            <Text style={styles.emptyCardText}>Nothing marked paid yet.</Text>
           </View>
         ) : (
-          invoicedJobs.slice(0, 3).map(j => (
+          paidJobs.slice(0, 3).map(j => (
             <Pressable
               key={j.id}
               style={styles.jobRow}
@@ -234,14 +234,14 @@ export default function DashboardScreen() {
                 <Text style={styles.jobRowTitle} numberOfLines={1}>{j.title}</Text>
                 <Text style={styles.jobRowSub}>{j.customer}</Text>
               </View>
-              <Text style={[styles.jobRowAmount, { color: Colors.warning }]}>£{j.total.toLocaleString()}</Text>
+              <Text style={[styles.jobRowAmount, { color: Colors.success }]}>£{j.total.toLocaleString()}</Text>
             </Pressable>
           ))
         )}
       </ScrollView>
 
       <AddIncomeModal visible={showIncome} onClose={() => setShowIncome(false)} />
-      <CreateJobModal visible={showJob} onClose={() => setShowJob(false)} />
+      <CreateInvoiceModal visible={showInvoice} onClose={() => setShowInvoice(false)} />
     </View>
   );
 }

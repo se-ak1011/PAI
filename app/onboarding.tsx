@@ -92,10 +92,10 @@ export default function OnboardingScreen() {
           ) : null}
         <View style={styles.featureList}>
             {(isContractor ? [
-              'AI-powered job quoting & invoicing',
+              'Clean, professional invoicing',
               'Tax set-aside calculator',
               'Receipt vault for claimable expenses',
-              'Manage your full job pipeline',
+              'Track what you\'re owed and what\'s paid',
             ] : [
               'Post jobs to local tradespeople',
               'Compare quotes side by side',
@@ -257,7 +257,7 @@ export default function OnboardingScreen() {
         <Text style={styles.brandTitle}>You are all set.</Text>
         <Text style={styles.stepSubtitle}>
           {isContractor
-            ? 'Your PAI workspace is ready. Start by creating your first quote.'
+            ? 'Your PAI workspace is ready. Start by creating your first invoice.'
             : 'Post your first job and get quotes from local tradespeople.'}
         </Text>
         <View style={styles.summaryCard}>

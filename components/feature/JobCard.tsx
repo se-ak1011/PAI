@@ -13,7 +13,6 @@ interface JobCardProps {
 const STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
   active: 'Active',
-  quoted: 'Quoted',
   invoiced: 'Invoiced',
   paid: 'Paid',
   cancelled: 'Cancelled',

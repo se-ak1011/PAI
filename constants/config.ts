@@ -122,11 +122,6 @@ export const JOB_STATUSES = {
 };
 
 export const JOB_STATUS_ACTIONS: Record<string, { label: string; next: string }> = {
-  draft: { label: 'Send Quote', next: 'sent' },
-  sent: { label: 'Mark Accepted', next: 'accepted' },
-  accepted: { label: 'Start Job', next: 'in_progress' },
-  in_progress: { label: 'Mark Complete', next: 'contractor_marked_done' },
-  contractor_marked_done: { label: 'Send Invoice', next: 'invoiced' },
   invoiced: { label: 'Mark as Paid', next: 'paid' },
 };
 

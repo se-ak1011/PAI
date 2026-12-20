@@ -269,8 +269,8 @@ export default function JobDetailScreen() {
 
         {/* Status timeline */}
         <View style={styles.timeline}>
-          {['draft', 'sent', 'accepted', 'in_progress', 'contractor_marked_done', 'invoiced', 'paid'].map((s, i) => {
-            const statuses = ['draft', 'sent', 'accepted', 'in_progress', 'contractor_marked_done', 'invoiced', 'paid'];
+          {['invoiced', 'paid'].map((s, i) => {
+            const statuses = ['invoiced', 'paid'];
             const currentIdx = statuses.indexOf(job.status);
             const isDone = i < currentIdx;
             const isCurrent = s === job.status;
@@ -333,7 +333,7 @@ export default function JobDetailScreen() {
         {/* Financial breakdown */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            {job.job_type === 'hourly' ? 'Hourly Estimate Breakdown' : 'Quote Breakdown'}
+            {job.job_type === 'hourly' ? 'Hourly Estimate Breakdown' : 'Invoice Breakdown'}
           </Text>
           <View style={styles.breakdownCard}>
             {job.job_type === 'hourly' ? (

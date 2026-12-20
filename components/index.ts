@@ -5,5 +5,4 @@ export { PInput } from './ui/PInput';
 export { StatCard } from './ui/StatCard';
 export { JobCard } from './feature/JobCard';
 export { AddIncomeModal } from './feature/AddIncomeModal';
-export { CreateJobModal } from './feature/CreateJobModal';
 export { CreateInvoiceModal } from './feature/CreateInvoiceModal';

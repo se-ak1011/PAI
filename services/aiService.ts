@@ -1,14 +1,5 @@
 import Constants from 'expo-constants';
 
-export interface AIQuoteResult {
-  title?: string;
-  scope: string;
-  materials: { name: string; qty: number; unit: string; estimatedPrice: number }[];
-  labourEstimate: { days: number; dayRateFrom: number; totalFrom: number };
-  totalEstimate: { materialsTotal: number; labourTotal: number; grandTotal: number };
-  notes: string;
-}
-
 const SUPABASE_URL =
   process.env.EXPO_PUBLIC_SUPABASE_URL || (Constants.expoConfig?.extra as any)?.supabaseUrl || '';
 const SUPABASE_ANON =
@@ -41,18 +32,4 @@ export async function callEdgeFunction<T>(name: string, body: unknown): Promise<
   } catch (err) {
     return { data: null, error: err instanceof Error ? err.message : 'Network error' };
   }
-}
-
-export async function generateAIQuote(params: {
-  jobTitle: string;
-  jobDescription: string;
-  trade?: string;
-  budget?: number;
-  city?: string;
-  dayRate?: number;
-  hourlyRate?: number;
-  preferredShop?: string;
-  flexiblePricing?: boolean;
-}): Promise<{ data: AIQuoteResult | null; error: string | null }> {
-  return callEdgeFunction<AIQuoteResult>('ai-quote', params);
 }

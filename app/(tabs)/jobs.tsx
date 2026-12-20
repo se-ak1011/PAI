@@ -4,27 +4,21 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { JobCard } from '@/components/feature/JobCard';
-import { CreateJobModal } from '@/components/feature/CreateJobModal';
 import { CreateInvoiceModal } from '@/components/feature/CreateInvoiceModal';
 import { Colors, Typography, Spacing, Radius } from '@/constants/theme';
 import { useJobs } from '@/hooks/useJobs';
 import { MaterialIcons } from '@expo/vector-icons';
 
-const FILTERS = ['All', 'Draft', 'Sent', 'Active', 'Invoiced', 'Paid'];
+const FILTERS = ['All', 'Invoiced', 'Paid'];
 
 export default function JobsScreen() {
   const router = useRouter();
   const { privateJobs } = useJobs();
   const [filter, setFilter] = useState('All');
-  const [showModal, setShowModal] = useState(false);
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
-  const [showAddMenu, setShowAddMenu] = useState(false);
 
   const statusMap: Record<string, string[]> = {
     All: [],
-    Draft: ['draft'],
-    Sent: ['sent'],
-    Active: ['accepted', 'in_progress', 'contractor_marked_done'],
     Invoiced: ['invoiced'],
     Paid: ['paid'],
   };
@@ -35,7 +29,7 @@ export default function JobsScreen() {
 
   const totalValue = privateJobs.reduce((s, j) => s + j.total, 0);
   const paidValue = privateJobs.filter(j => j.status === 'paid').reduce((s, j) => s + j.total, 0);
-  const activeCount = privateJobs.filter(j => ['accepted', 'in_progress', 'contractor_marked_done'].includes(j.status)).length;
+  const paidCount = privateJobs.filter(j => j.status === 'paid').length;
   const invoicedCount = privateJobs.filter(j => j.status === 'invoiced').length;
 
   return (
@@ -43,10 +37,10 @@ export default function JobsScreen() {
       <StatusBar style="light" />
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>My Jobs</Text>
+          <Text style={styles.title}>Invoices</Text>
           <Text style={styles.subtitle}>{privateJobs.length} total · £{totalValue.toLocaleString()} value</Text>
         </View>
-        <Pressable style={styles.addBtn} onPress={() => setShowAddMenu(true)}>
+        <Pressable style={styles.addBtn} onPress={() => setShowInvoiceModal(true)}>
           <MaterialIcons name="add" size={22} color={Colors.textInverse} />
         </Pressable>
       </View>
@@ -55,13 +49,13 @@ export default function JobsScreen() {
 
       <View style={styles.statStrip}>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{activeCount}</Text>
-          <Text style={styles.statLabel}>ACTIVE</Text>
+          <Text style={[styles.statValue, { color: Colors.warning }]}>{invoicedCount}</Text>
+          <Text style={styles.statLabel}>UNPAID</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <Text style={[styles.statValue, { color: Colors.warning }]}>{invoicedCount}</Text>
-          <Text style={styles.statLabel}>INVOICED</Text>
+          <Text style={[styles.statValue, { color: Colors.success }]}>{paidCount}</Text>
+          <Text style={styles.statLabel}>PAID</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
@@ -96,10 +90,10 @@ export default function JobsScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <MaterialIcons name="work-outline" size={48} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No {filter !== 'All' ? filter.toLowerCase() : ''} jobs</Text>
-            <Text style={styles.emptySubtitle}>Create a job to get started</Text>
-            <Pressable style={styles.emptyBtn} onPress={() => setShowModal(true)}>
-              <Text style={styles.emptyBtnText}>Create Job</Text>
+            <Text style={styles.emptyTitle}>No {filter !== 'All' ? filter.toLowerCase() : ''} invoices</Text>
+            <Text style={styles.emptySubtitle}>Create an invoice to get started</Text>
+            <Pressable style={styles.emptyBtn} onPress={() => setShowInvoiceModal(true)}>
+              <Text style={styles.emptyBtnText}>New Invoice</Text>
             </Pressable>
           </View>
         }
@@ -111,40 +105,7 @@ export default function JobsScreen() {
         )}
       />
 
-      <CreateJobModal visible={showModal} onClose={() => setShowModal(false)} />
       <CreateInvoiceModal visible={showInvoiceModal} onClose={() => setShowInvoiceModal(false)} />
-
-      {showAddMenu ? (
-        <Pressable style={styles.menuOverlay} onPress={() => setShowAddMenu(false)}>
-          <View style={styles.addMenu}>
-            <Pressable
-              style={styles.addMenuItem}
-              onPress={() => { setShowAddMenu(false); setShowModal(true); }}
-            >
-              <View style={styles.addMenuIconWrap}>
-                <MaterialIcons name="auto-awesome" size={20} color={Colors.primaryGlow} />
-              </View>
-              <View style={styles.addMenuText}>
-                <Text style={styles.addMenuLabel}>AI Job Quote</Text>
-                <Text style={styles.addMenuSub}>Describe the job, AI builds the quote</Text>
-              </View>
-            </Pressable>
-            <View style={styles.addMenuDivider} />
-            <Pressable
-              style={styles.addMenuItem}
-              onPress={() => { setShowAddMenu(false); setShowInvoiceModal(true); }}
-            >
-              <View style={styles.addMenuIconWrap}>
-                <MaterialIcons name="receipt-long" size={20} color={Colors.primaryGlow} />
-              </View>
-              <View style={styles.addMenuText}>
-                <Text style={styles.addMenuLabel}>Quick Invoice</Text>
-                <Text style={styles.addMenuSub}>For work done outside PAI</Text>
-              </View>
-            </Pressable>
-          </View>
-        </Pressable>
-      ) : null}
     </SafeAreaView>
   );
 }

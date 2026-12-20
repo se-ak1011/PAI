@@ -158,30 +158,11 @@ function EditProfileModal({ visible, onClose }: { visible: boolean; onClose: () 
           </View>
 
           <View style={editStyles.section}>
-            <Text style={editStyles.label}>PREFERRED MATERIALS SUPPLIER</Text>
-            <TextInput style={editStyles.input} value={preferredShop} onChangeText={setPreferredShop} placeholderTextColor={Colors.textMuted} placeholder="e.g. Screwfix, Toolstation" />
-            <Text style={editStyles.hint}>The AI uses your rates + preferred supplier when building quotes.</Text>
-          </View>
-
-          <View style={editStyles.toggleRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={editStyles.toggleLabel}>Flexible pricing</Text>
-              <Text style={editStyles.toggleSub}>AI gives price ranges rather than exact figures.</Text>
-            </View>
-            <Switch
-              value={flexiblePricing}
-              onValueChange={setFlexiblePricing}
-              trackColor={{ false: Colors.border, true: Colors.primary }}
-              thumbColor={Colors.textInverse}
-            />
-          </View>
-
-          <View style={editStyles.section}>
             <Text style={editStyles.label}>WEBSITE (optional)</Text>
             <TextInput style={editStyles.input} value={website} onChangeText={setWebsite} placeholderTextColor={Colors.textMuted} placeholder="https://yourwebsite.com" autoCapitalize="none" />
           </View>
 
-          {/* Business logo — shown on quotes & invoices */}
+          {/* Business logo — shown on invoices */}
           <View style={editStyles.section}>
             <Text style={editStyles.label}>BUSINESS LOGO (optional)</Text>
             <View style={editStyles.logoRow}>
@@ -205,7 +186,7 @@ function EditProfileModal({ visible, onClose }: { visible: boolean; onClose: () 
                 </Pressable>
               ) : null}
             </View>
-            <Text style={editStyles.hint}>Shown on your quotes & invoices.</Text>
+            <Text style={editStyles.hint}>Shown on your invoices.</Text>
           </View>
         </ScrollView>
       </SafeAreaView>
@@ -381,13 +362,8 @@ export default function ProfileScreen() {
               <Text style={styles.rateVal}>{(user as any)?.hourly_rate ? `£${(user as any).hourly_rate}` : '—'}</Text>
               <Text style={styles.rateSub}>HOURLY</Text>
             </View>
-            <View style={styles.rateDivider} />
-            <View style={styles.rateItem}>
-              <Text style={styles.rateVal} numberOfLines={1}>{(user as any)?.preferred_shop || '—'}</Text>
-              <Text style={styles.rateSub}>SUPPLIER</Text>
-            </View>
           </View>
-          <Text style={styles.cardHint}>The AI quote builder uses these.</Text>
+          <Text style={styles.cardHint}>Used when you build an invoice.</Text>
         </View>
 
         {/* Branding note */}
@@ -402,7 +378,7 @@ export default function ProfileScreen() {
               </View>
             )}
             <Text style={styles.brandText}>
-              {logoUrl ? 'Your logo appears on every quote & invoice.' : 'Add a logo to brand your quotes & invoices.'}
+              {logoUrl ? 'Your logo appears on every invoice.' : 'Add a logo to brand your invoices.'}
             </Text>
           </View>
         </View>
