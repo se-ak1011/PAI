@@ -1,0 +1,53 @@
+name: iOS Submit to TestFlight (EAS)
+
+# Trigger manually AFTER an iOS production build has finished on EAS.
+# Uploads the latest finished iOS build to App Store Connect / TestFlight using
+# the App Store Connect API key assigned to the project on Expo (plus env-var
+# fallback from repo secrets). Export-compliance is pre-declared in app.config.js
+# (usesNonExemptEncryption: false), so TestFlight should not prompt for it.
+#
+# After it uploads, the build appears in TestFlight automatically and updates on
+# existing testers' phones (same bundle id com.paii.app).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  submit:
+    name: Submit iOS (EAS)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Write App Store Connect API key
+        env:
+          ASC_API_KEY_PRIVATE_KEY: ${{ secrets.ASC_API_KEY_PRIVATE_KEY }}
+        run: |
+          mkdir -p .expo
+          printf '%s\n' "$ASC_API_KEY_PRIVATE_KEY" > .expo/asc_key.p8
+          chmod 600 .expo/asc_key.p8
+
+      - name: Submit latest iOS build to TestFlight
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/.expo/asc_key.p8
+          EXPO_ASC_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
+          EXPO_APPLE_TEAM_ID: 6R7SGGG57X
+        run: eas submit --platform ios --latest --profile production --non-interactive
